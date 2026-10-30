@@ -84,3 +84,10 @@ Status: done (in Review, waiting for Ahmad)
 - #47: a Plane comment that @mentions the Claude user starts `claude -p` in the repo (claude-init
   `plane_webhook.py`, port 8790, @reboot cron); Plane needed WEBHOOK_ALLOWED_IPS=192.168.0.190/32 on CT 107.
 - Open: #49 (PS crash on empty config), #43, #45, #19, #38-#40.
+
+## 2026-10-30 — Mention runs: live session FYI (#50), reply references (#51)
+
+Status: done (in Review, waiting for Ahmad)
+- #50: each mention run sends "FYI, no action needed:" to the project's open sessions (SendMessage).
+- #51 (claude-init 8f413a4): replies end with `Ref SSHDD-<n>.<k>`; a comment with that ref points the run at that
+  reply; every run reads the item's earlier comments. Offline test only; not yet tried live. Receiver PID 334152.
