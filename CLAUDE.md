@@ -37,7 +37,7 @@ Checks: `make check` (syntax-checks `lib/bash/*.sh`, `lib/ps/*.ps1`); tests: `ma
 
 ## Bash vs PowerShell parity
 
-When modifying behavior, changes typically need to be mirrored in the counterpart lib files. Bash uses `stty`/`read` for terminal I/O; PowerShell uses `Host.UI.RawUI.ReadKey()` and `[Console]::Write()`. Config parsing in Bash uses `perl`/`awk`/`sed`; PowerShell uses `[regex]` class methods.
+When modifying behavior, changes typically need to be mirrored in the counterpart lib files. Before offering a hotkey as free, read the dispatchers (`invoke_menu_choice`, `Invoke-MenuChoice`) and the main menus' special-key branches in both languages, and list the taken keys in the question (#56: S and K looked free but weren't). Bash uses `stty`/`read` for terminal I/O; PowerShell uses `Host.UI.RawUI.ReadKey()` and `[Console]::Write()`. Config parsing in Bash uses `perl`/`awk`/`sed`; PowerShell uses `[regex]` class methods.
 
 ## Where project-specific detail lives
 

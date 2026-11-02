@@ -187,6 +187,7 @@ All status/feedback output uses `_out`/`_out_item` — no raw `\e[` escape codes
 - **Remote lib loading uses temp files, not nested process substitution.** `source <(curl ...)` nested inside `bash <(curl ...)` fails on macOS — the outer process substitution holds a `/dev/fd` FD, and opening more FDs for inner substitutions causes curl to get a closed pipe (`Failure writing output to destination`). Fix: `_source_lib` downloads each lib to a `mktemp` file, sources it, then deletes it.
 - **`format_menu_label` uses pure bash regex, not `sed`.** BSD sed (macOS) does not support `\x1b` in replacements, and embedding a raw ESC byte in the sed replacement string is unreliable across platforms. The function uses `[[ =~ ]]` with `BASH_REMATCH` — `^([^lo_up]*)(char)(.*)$` finds the first hotkey occurrence — then `printf '\e[1;4m...\e[0;97m'` wraps it. No subprocess, no platform differences.
 - **No subprocess forks in render loops.** `$(printf ...)` costs ~1ms per call. Use `printf -v varname` instead.
+- **Every key reader ignores the same signals (INT, TSTP, QUIT).** Moving input onto another reader (e.g. `_wait_key`'s `dd`) must keep that, or Ctrl+\ kills it mid-character (#26, #28). Run `tests/test_odd_inputs.py` after any reader change (#58).
 
 ## bash 3.2 rules (macOS system shell — only supported version)
 
