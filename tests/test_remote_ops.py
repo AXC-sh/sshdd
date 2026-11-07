@@ -79,7 +79,9 @@ def test_install_existing_key(ct):
         t.wait_for("Esc cancel")
         t.press("k1\r")
         _pick_host(t)
-        _answer_password(t)                     # "Add 'k1' as IdentityFile ...? [Y/n]" -> y
+        _answer_password(t, until=f"Add 'ForwardAgent yes' to Host {ALIAS}? [Y/n]")  # IdentityFile? -> y; asked (#63)
+        t.press("n\r")                          # keeps D1 exact; the Yes path: tests/test_forward_agent.py
+        _answer_password(t)
     keys = _remote_keys()
     assert keys.count(_pub(ct, "k1")) == 1 and KEEP in keys and "MODE=600" in keys
     # D1: the config gained exactly the IdentityFile line; nothing else changed

@@ -91,3 +91,10 @@ Status: done (in Review, waiting for Ahmad)
 - #50: each mention run sends "FYI, no action needed:" to the project's open sessions (SendMessage).
 - #51 (claude-init 8f413a4): replies end with `Ref SSHDD-<n>.<k>`; a comment with that ref points the run at that
   reply; every run reads the item's earlier comments. Offline test only; not yet tried live. Receiver PID 334152.
+
+## 2026-11-07 — TODO #63 Install asks about ForwardAgent (bash + PowerShell)
+
+Status: done (in Review, waiting for Ahmad)
+- Ahmad (Windows): Install didn't ask. PowerShell never asked; bash only for a new Host block.
+- Agreed: Install, G and Promote always ask, default Yes; other screens keep bash's rule (new block, default No).
+- tests/test_forward_agent.py (16; 13 fail on the old code); test_remote_ops D1 answers n (Ahmad's pick).

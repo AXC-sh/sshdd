@@ -43,12 +43,37 @@ function Add-SSHKeyInHost {
 }
 
 
+# Ask whether a Host block should forward the agent; yes sets 'ForwardAgent yes' (#63).
+function Request-ForwardAgent {
+    param ([string]$HostName, [string]$DefaultAnswer)
+    Write-Host ""
+    Write-Out 'info' 'ForwardAgent yes lets the remote machine use your local SSH keys'
+    Write-Out 'info' 'for further connections and deployments (e.g. git clone via SSH).'
+    $null = Confirm-UserChoice -Message "  Add 'ForwardAgent yes' to Host ${HostName}?" -DefaultAnswer $DefaultAnswer -Action {
+        $sshConfig = Find-ConfigFileOnHost
+        $config    = Get-Content -Path $sshConfig -Raw -Encoding UTF8
+        $match     = [regex]::Match($config, (Get-HostBlockPattern $HostName))
+        if (-not $match.Success) { return }
+        $lines = @($match.Value -split "`n" | Where-Object { $_ -notmatch '^\s*ForwardAgent[\s=]' })
+        $at    = ($lines | Select-String '^\s*IdentityFile\b' | Select-Object -Last 1).LineNumber
+        if (-not $at) { $at = 1 }
+        $rest  = if ($at -lt $lines.Count) { $lines[$at..($lines.Count - 1)] } else { @() }
+        $newBlock = (@($lines[0..($at - 1)]) + '    ForwardAgent yes' + $rest) -join "`n"
+        Write-TextFile $sshConfig ($config.Replace($match.Value, $newBlock).TrimEnd("`r", "`n") + "`n")
+        Write-Out 'ok' "ForwardAgent yes set for Host $HostName."
+    }
+}
+
+
+# -AskForwardAgent 'always' (Install, G, Promote): ask every time, default yes; 'new': only for a new block,
+# default no; empty: never (#63).
 function Add-SSHKeyToHostConfig {
     param (
         [string]$KeyName,
         [string]$RemoteHostName,
         [string]$RemoteHostAddress,
-        [string]$RemoteUser
+        [string]$RemoteUser,
+        [string]$AskForwardAgent = ''
     )
 
     $keyPath      = "$env:USERPROFILE\.ssh\$KeyName"
@@ -83,11 +108,14 @@ function Add-SSHKeyToHostConfig {
             } else {
                 Write-Out 'warn' "IdentityFile already exists under Host $RemoteHostName."
             }
+            if ($AskForwardAgent -eq 'always') { Request-ForwardAgent -HostName $RemoteHostName -DefaultAnswer 'y' }
         } else {
             $hostEntry = "Host $RemoteHostName`n    HostName $RemoteHostAddress`n    User $RemoteUser`n    IdentityFile $keyPath"
             $existing  = (Get-Content $sshConfig -Raw -Encoding UTF8).TrimEnd()
             Write-TextFile $sshConfig ($existing + "`n`n" + $hostEntry + "`n")
             Write-Out 'ok'   "SSH config block created for $RemoteHostName."
+            if ($AskForwardAgent -eq 'always') { Request-ForwardAgent -HostName $RemoteHostName -DefaultAnswer 'y' }
+            elseif ($AskForwardAgent -eq 'new') { Request-ForwardAgent -HostName $RemoteHostName -DefaultAnswer 'n' }
             Write-Out 'info' "Connect with: ssh $RemoteHostName"
         }
     } else {
@@ -168,7 +196,7 @@ function Install-SSHKeyOnRemote {
 
         Confirm-UserChoice -Message "  Add '$KeyName' as IdentityFile in config block '$hostAlias'?" -Action {
             Write-Out 'plain' "Registering key to SSH config as '$hostAlias'..."
-            Add-SSHKeyToHostConfig -KeyName $KeyName -RemoteHostAddress $RemoteHostAddress -RemoteHostName $hostAlias -RemoteUser $RemoteUser
+            Add-SSHKeyToHostConfig -KeyName $KeyName -RemoteHostAddress $RemoteHostAddress -RemoteHostName $hostAlias -RemoteUser $RemoteUser -AskForwardAgent 'always'
         } -DefaultAnswer "y"
     } catch [System.OperationCanceledException] {
         throw
@@ -233,7 +261,7 @@ function Register-RemoteHostConfig {
     $hostAlias = Read-HostWithDefault -Prompt "Alias for this host in ~/.ssh/config:" -Default $defaultAlias
     if ([string]::IsNullOrWhiteSpace($hostAlias)) { $hostAlias = $defaultAlias }
 
-    Add-SSHKeyToHostConfig -KeyName $chosen.KeyName -RemoteHostAddress $RemoteHostAddress -RemoteHostName $hostAlias -RemoteUser $RemoteUser
+    Add-SSHKeyToHostConfig -KeyName $chosen.KeyName -RemoteHostAddress $RemoteHostAddress -RemoteHostName $hostAlias -RemoteUser $RemoteUser -AskForwardAgent 'new'
 }
 
 
@@ -420,7 +448,7 @@ function Add-KeyToHosts {
         $alias = ($lbl -split '\s+\(')[0].Trim()
         $h     = $hosts | Where-Object { $_.Alias -eq $alias } | Select-Object -First 1
         if ($h) {
-            Add-SSHKeyToHostConfig -KeyName $KeyName -RemoteHostAddress $h.HostName -RemoteHostName $h.Alias -RemoteUser $h.User
+            Add-SSHKeyToHostConfig -KeyName $KeyName -RemoteHostAddress $h.HostName -RemoteHostName $h.Alias -RemoteUser $h.User -AskForwardAgent 'new'
         }
     }
 }

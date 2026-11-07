@@ -85,7 +85,7 @@ install_ssh_key_on_remote() {
     local host_alias="${selected_alias:-${_REMOTE_NEW_ALIAS:-$remote_hostname}}"
     _add_identity_to_config() {
         printf "  Registering key to SSH config as '%s'...\n" "$host_alias"
-        add_ssh_key_to_host_config "$keyname" "$host_alias" "$host_addr" "$remote_user"
+        add_ssh_key_to_host_config "$keyname" "$host_alias" "$host_addr" "$remote_user" always
     }
     confirm_user_choice \
         "  Add '$keyname' as IdentityFile in config block '$host_alias'?" \
@@ -297,9 +297,43 @@ add_ssh_key_in_host() {
     _out_item '\e[36m%s\e[0m  generated.' "$keypath"
 }
 
+# Ask whether host_name's block should forward the agent; yes sets 'ForwardAgent yes' (#63).
+_ask_forward_agent() {
+    local host_name="$1" default="$2"
+    _FORWARD_AGENT_WANTED=0
+    _fa_yes_cb() { _FORWARD_AGENT_WANTED=1; }
+    printf '\n'
+    _out info 'ForwardAgent yes lets the remote machine use your local SSH keys'
+    _out info 'for further connections and deployments (e.g. git clone via SSH).'
+    confirm_user_choice "  Add 'ForwardAgent yes' to Host $host_name?" "$default" _fa_yes_cb || true
+    (( _FORWARD_AGENT_WANTED )) || return 0
+    _get_host_block "$host_name"
+    [[ -n $_HOST_BLOCK ]] || return 1
+    local new_block
+    new_block=$(printf '%s\n' "$_HOST_BLOCK" | awk '
+        tolower($0) ~ /^[ \t]*forwardagent[ \t=]/ { next }
+        { lines[++n]=$0 }
+        /^[[:space:]]*IdentityFile[[:space:]]/ { last_id=n }
+        END {
+            ins = (last_id > 0) ? last_id : 1
+            for (i=1; i<=n; i++) {
+                print lines[i]
+                if (i == ins) print "    ForwardAgent yes"
+            }
+        }
+    ')
+    _replace_host_block "$_HOST_BLOCK" "$new_block" || {
+        _out error 'Could not edit %s (needs perl or python3). Nothing changed.' "$SSH_CONFIG"
+        return 1
+    }
+    _out ok 'ForwardAgent yes set for Host %s.' "$host_name"
+}
+
 # Add or update a Host block in ~/.ssh/config.
+# fa_mode "always" (Install, G, Promote): ask about ForwardAgent every time, default yes;
+# otherwise only for a new block, default no (#63).
 add_ssh_key_to_host_config() {
-    local keyname="$1" host_name="$2" host_addr="$3" remote_user="$4"
+    local keyname="$1" host_name="$2" host_addr="$3" remote_user="$4" fa_mode="${5:-}"
     local keypath="$SSH_DIR/$keyname"
     local identity_line="    IdentityFile $keypath"
     _dbg "add_ssh_key_to_host_config: keyname='$keyname' host='$host_name'"
@@ -326,6 +360,7 @@ add_ssh_key_to_host_config() {
             _idf=${_idf/#\~/$HOME}; _idf=${_idf/#\$HOME/$HOME}
             if [[ $_idf == "$keypath" ]]; then
                 _out warn '⚠️ IdentityFile already exists under Host %s.' "$host_name"
+                if [[ $fa_mode == always ]]; then _ask_forward_agent "$host_name" y; fi
                 return 0
             fi
         done < <(printf '%s\n' "$_HOST_BLOCK" | _identity_files_in_block)
@@ -347,23 +382,14 @@ add_ssh_key_to_host_config() {
             return 1
         }
         _out ok '✅ IdentityFile added to existing Host %s.' "$host_name"
+        if [[ $fa_mode == always ]]; then _ask_forward_agent "$host_name" y; fi
     else
-        _FORWARD_AGENT_WANTED=0
-        _fa_yes_cb() { _FORWARD_AGENT_WANTED=1; }
-        printf '\n'
-        _out info 'ForwardAgent yes lets the remote machine use your local SSH keys'
-        _out info 'for further connections and deployments (e.g. git clone via SSH).'
-        confirm_user_choice \
-            "  Add 'ForwardAgent yes' to the new host block?" "n" _fa_yes_cb || true
-
-        local fa_line=""
-        (( _FORWARD_AGENT_WANTED )) && fa_line="    ForwardAgent yes\n"
-
         local entry
-        entry=$(printf "\nHost %s\n    HostName %s\n    User %s\n${fa_line}    IdentityFile %s\n" \
+        entry=$(printf "\nHost %s\n    HostName %s\n    User %s\n    IdentityFile %s\n" \
             "$host_name" "$host_addr" "$remote_user" "$keypath")
         printf '%s' "$entry" >> "$SSH_CONFIG"
         _out ok 'SSH config block created for %s.' "$host_name"
+        if [[ $fa_mode == always ]]; then _ask_forward_agent "$host_name" y; else _ask_forward_agent "$host_name" n; fi
         _out info 'Connect with: ssh %s' "$host_name"
     fi
 }

@@ -202,7 +202,7 @@ function _MenuAppendKeyToConfig {    # choice 7 — verify key works on remote, 
         Confirm-UserChoice -Message "  Add it to the config anyway?" -Action { $script:_addAnyway = $true } -DefaultAnswer "n"
         if (-not $script:_addAnyway) { return }
     }
-    Add-SSHKeyToHostConfig -KeyName $KeyName -RemoteHostName $hostName -RemoteHostAddress $RemoteHostAddress -RemoteUser $RemoteUser
+    Add-SSHKeyToHostConfig -KeyName $KeyName -RemoteHostName $hostName -RemoteHostAddress $RemoteHostAddress -RemoteUser $RemoteUser -AskForwardAgent 'new'
 }
 
 function _MenuDeleteLocalKey {       # choice 8 — optionally remove from remote(s), then delete local key files

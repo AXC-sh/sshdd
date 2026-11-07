@@ -2,6 +2,8 @@
 
 ## Remaining work
 
+- #63 (in Review): Install, G and Promote ask about ForwardAgent every time (default Yes), bash and PowerShell.
+  PowerShell tested with pwsh on Linux and a stubbed prompt; not run on Windows.
 - #20 (in Review): a typed new host name asks for its address. Not run live on CT 213; tested with stubs and the bash TUI.
 - #15 known_hosts (in Review): Windows is unverified. `Resolve-HostKeyName` assumes that `ssh -G` on Windows prints
   `userknownhostsfile` as a path (a leading `~` is expanded). Tested only with pwsh 7.6 on Linux.

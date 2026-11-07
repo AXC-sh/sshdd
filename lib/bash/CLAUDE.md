@@ -125,7 +125,7 @@ All status/feedback output uses `_out`/`_out_item` — no raw `\e[` escape codes
 - `deploy_promoted_key`:179 — key rotation (deploy new, remove old)
 - `register_remote_host_config`:204 — connects and matches remote `authorized_keys` against local keys
 - `add_ssh_key_in_host`:268 `KEYNAME COMMENT` — generates an ED25519 key pair
-- `add_ssh_key_to_host_config`:299 `KEYNAME HOST_NAME HOST_ADDR USER` — creates or updates a Host block
+- `add_ssh_key_to_host_config`:299 `KEYNAME HOST_NAME HOST_ADDR USER [always]` — creates or updates a Host block; ForwardAgent (#63, `_ask_forward_agent`): `always` (Install, G, Promote) asks every time, default yes; otherwise only for a new block, default no
 - `remove_identity_file_from_config_block`:361 `KEYNAME HOST_ALIAS`
 - `_add_key_to_hosts`:386 `KEYNAME` — multi-select host checklist, appends `IdentityFile` to chosen blocks
 - `import_external_ssh_key`:425 — import from local path, SCP, or paste
