@@ -26,7 +26,10 @@ function Get-HostBlockPattern {
     param([string]$Alias)
     $kw   = '^[ \t]*(?i:host)[ \t]*[ \t=][ \t]*'
     $name = if ($Alias) { [regex]::Escape($Alias) } else { '(\S+)' }
-    return "(?ms)$kw$name(?=[ \t]|$).*?(?=$kw|\z)"
+    # \r: CRLF configs (Notepad) weren't found and got a second block; a block ends at Host or Match,
+    # as in ssh (#63).
+    $end  = '^[ \t]*(?i:host|match)[ \t]*[ \t=]'
+    return "(?ms)$kw$name(?=[ \t\r]|$).*?(?=$end|\z)"
 }
 
 

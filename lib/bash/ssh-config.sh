@@ -53,16 +53,19 @@ _get_host_block() {
     [[ -r "$SSH_CONFIG" ]] || return 0
     # Keyword case-insensitive, any indent, "Host a" or "Host=a" (ssh_config syntax); the alias must
     # end at whitespace or end of line (\b let "a" match "Host a-b"). Found by plan H1/H2.
+    # \r: CRLF configs (Notepad) weren't found and got a second block; a block ends at Host or Match,
+    # as in ssh (#63).
     _HOST_BLOCK=$(_SSHDD_ALIAS="$alias" perl -0777 -ne \
         'my $a = quotemeta $ENV{_SSHDD_ALIAS};
-         /(^[ \t]*(?i:host)[ \t]*[ \t=][ \t]*$a(?=[ \t]|$).*?)(?=^[ \t]*(?i:host)[ \t]*[ \t=]|\z)/ms and print $1' \
+         /(^[ \t]*(?i:host)[ \t]*[ \t=][ \t]*$a(?=[ \t\r]|$).*?)(?=^[ \t]*(?i:host|match)[ \t]*[ \t=]|\z)/ms and print $1' \
         "$SSH_CONFIG" 2>/dev/null || true)
     # No perl (minimal Linux): the same pattern in python3 (plan E3).
     if [[ -z $_HOST_BLOCK ]] && ! command -v perl &>/dev/null && command -v python3 &>/dev/null; then
         _HOST_BLOCK=$(_SSHDD_ALIAS="$alias" python3 -c '
 import os, re, sys
 a = re.escape(os.environ["_SSHDD_ALIAS"]); kw = r"^[ \t]*(?i:host)[ \t]*[ \t=][ \t]*"
-m = re.search(r"(" + kw + a + r"(?=[ \t]|$).*?)(?=" + kw + r"|\Z)", open(sys.argv[1]).read(), re.M | re.S)
+end = r"^[ \t]*(?i:host|match)[ \t]*[ \t=]"
+m = re.search(r"(" + kw + a + r"(?=[ \t\r]|$).*?)(?=" + end + r"|\Z)", open(sys.argv[1], newline="").read(), re.M | re.S)
 sys.stdout.write(m.group(1) if m else "")
 ' "$SSH_CONFIG" 2>/dev/null || true)
     fi

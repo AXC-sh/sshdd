@@ -303,14 +303,18 @@ _ask_forward_agent() {
     _FORWARD_AGENT_WANTED=0
     _fa_yes_cb() { _FORWARD_AGENT_WANTED=1; }
     printf '\n'
-    _out info 'ForwardAgent yes lets the remote machine use your local SSH keys'
-    _out info 'for further connections and deployments (e.g. git clone via SSH).'
+    _out info 'ForwardAgent yes lets %s use your local SSH keys (e.g. git clone via SSH).' "$host_name"
+    _out info "While you're connected, anyone with root on it can use all keys in your agent."
     confirm_user_choice "  Add 'ForwardAgent yes' to Host $host_name?" "$default" _fa_yes_cb || true
     (( _FORWARD_AGENT_WANTED )) || return 0
     _get_host_block "$host_name"
-    [[ -n $_HOST_BLOCK ]] || return 1
+    [[ -n $_HOST_BLOCK ]] || {
+        _out error 'Host %s not found in %s. ForwardAgent not set.' "$host_name" "$SSH_CONFIG"
+        return 1
+    }
     local new_block
     new_block=$(printf '%s\n' "$_HOST_BLOCK" | awk '
+        NR == 1 && /\r$/ { cr = "\r" }      # CRLF config: keep its endings
         tolower($0) ~ /^[ \t]*forwardagent[ \t=]/ { next }
         { lines[++n]=$0 }
         /^[[:space:]]*IdentityFile[[:space:]]/ { last_id=n }
@@ -318,7 +322,7 @@ _ask_forward_agent() {
             ins = (last_id > 0) ? last_id : 1
             for (i=1; i<=n; i++) {
                 print lines[i]
-                if (i == ins) print "    ForwardAgent yes"
+                if (i == ins) print "    ForwardAgent yes" cr
             }
         }
     ')
@@ -366,6 +370,7 @@ add_ssh_key_to_host_config() {
         done < <(printf '%s\n' "$_HOST_BLOCK" | _identity_files_in_block)
         local new_block
         new_block=$(printf '%s\n' "$_HOST_BLOCK" | awk -v il="$identity_line" '
+            NR == 1 && /\r$/ { il = il "\r" }      # CRLF config: keep its endings (#63)
             { lines[NR]=$0 }
             /^[[:space:]]*IdentityFile[[:space:]]/ { last_id=NR }
             END {
@@ -387,6 +392,8 @@ add_ssh_key_to_host_config() {
         local entry
         entry=$(printf "\nHost %s\n    HostName %s\n    User %s\n    IdentityFile %s\n" \
             "$host_name" "$host_addr" "$remote_user" "$keypath")
+        entry+=$'\n'                                    # $(...) dropped the block's last newline
+        grep -q $'\r$' "$SSH_CONFIG" && entry=${entry//$'\n'/$'\r\n'}   # CRLF config: keep its endings (#63)
         printf '%s' "$entry" >> "$SSH_CONFIG"
         _out ok 'SSH config block created for %s.' "$host_name"
         if [[ $fa_mode == always ]]; then _ask_forward_agent "$host_name" y; else _ask_forward_agent "$host_name" n; fi

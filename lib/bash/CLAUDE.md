@@ -68,7 +68,7 @@ When modifying a module, these are the other files that call its functions:
 Reads `~/.ssh/config` using `perl`, `awk`, `grep`:
 - `get_configured_ssh_hosts`:14 — emits `alias|hostname|user` tuples
 - `get_available_ssh_keys`:28 — lists private keys in `~/.ssh`
-- `_get_host_block`:49 / `_replace_host_block`:143 — multiline Host block read/write. Values go to perl/python through the environment, never pasted into their code. Matching rules (keyword case, `=`, alias boundary, first value wins) are checked against `ssh -G` by `tests/test_properties.py`
+- `_get_host_block`:49 / `_replace_host_block`:143 — multiline Host block read/write. Values go to perl/python through the environment, never pasted into their code. Matching rules (keyword case, `=`, alias boundary, first value wins; CRLF ok and a block ends at Host or Match, #63) are checked against `ssh -G` by `tests/test_properties.py`
 - `_identity_files_in_block` (stdin) — every IdentityFile value of a block, quotes removed (awk; keyword any case, `=`). Use it, never `grep`/`sed` with `\s` (GNU-only: macOS sed leaves the line as it is)
 - `_block_field`:101 — extract a single field from a Host block
 - `get_identity_files_for_host`:60 / `get_hosts_using_key`:87 — cross-reference keys and hosts

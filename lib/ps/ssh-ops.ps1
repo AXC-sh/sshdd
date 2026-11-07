@@ -47,21 +47,39 @@ function Add-SSHKeyInHost {
 function Request-ForwardAgent {
     param ([string]$HostName, [string]$DefaultAnswer)
     Write-Host ""
-    Write-Out 'info' 'ForwardAgent yes lets the remote machine use your local SSH keys'
-    Write-Out 'info' 'for further connections and deployments (e.g. git clone via SSH).'
-    $null = Confirm-UserChoice -Message "  Add 'ForwardAgent yes' to Host ${HostName}?" -DefaultAnswer $DefaultAnswer -Action {
-        $sshConfig = Find-ConfigFileOnHost
-        $config    = Get-Content -Path $sshConfig -Raw -Encoding UTF8
-        $match     = [regex]::Match($config, (Get-HostBlockPattern $HostName))
-        if (-not $match.Success) { return }
-        $lines = @($match.Value -split "`n" | Where-Object { $_ -notmatch '^\s*ForwardAgent[\s=]' })
-        $at    = ($lines | Select-String '^\s*IdentityFile\b' | Select-Object -Last 1).LineNumber
-        if (-not $at) { $at = 1 }
-        $rest  = if ($at -lt $lines.Count) { $lines[$at..($lines.Count - 1)] } else { @() }
-        $newBlock = (@($lines[0..($at - 1)]) + '    ForwardAgent yes' + $rest) -join "`n"
-        Write-TextFile $sshConfig ($config.Replace($match.Value, $newBlock).TrimEnd("`r", "`n") + "`n")
-        Write-Out 'ok' "ForwardAgent yes set for Host $HostName."
+    Write-Out 'info' "ForwardAgent yes lets $HostName use your local SSH keys (e.g. git clone via SSH)."
+    Write-Out 'info' "While you're connected, anyone with root on it can use all keys in your agent."
+    try {
+        $null = Confirm-UserChoice -Message "  Add 'ForwardAgent yes' to Host ${HostName}?" -DefaultAnswer $DefaultAnswer -Action {
+            $sshConfig = Find-ConfigFileOnHost
+            $config    = [string](Get-Content -Path $sshConfig -Raw -Encoding UTF8)
+            $match     = [regex]::Match($config, (Get-HostBlockPattern $HostName))
+            if (-not $match.Success) {
+                Write-Out 'error' "Host $HostName not found in $sshConfig. ForwardAgent not set."
+                return
+            }
+            $cr    = if ($match.Value -match "^[^`n]*`r`n") { "`r" } else { '' }   # CRLF config: keep its endings
+            $lines = @($match.Value -split "`n" | Where-Object { $_ -notmatch '^\s*ForwardAgent[\s=]' })
+            $at    = ($lines | Select-String '^\s*IdentityFile\b' | Select-Object -Last 1).LineNumber
+            if (-not $at) { $at = 1 }
+            $rest  = if ($at -lt $lines.Count) { $lines[$at..($lines.Count - 1)] } else { @() }
+            $newBlock = (@($lines[0..($at - 1)]) + "    ForwardAgent yes$cr" + $rest) -join "`n"
+            Write-TextFile $sshConfig (Set-BlockText $config $match $newBlock)
+            Write-Out 'ok' "ForwardAgent yes set for Host $HostName."
+        }
+    } catch [System.OperationCanceledException] {
+        Write-Host "  Action cancelled." -ForegroundColor Yellow    # Esc skips only this question, as in bash
     }
+}
+
+
+# The config with the matched block replaced at its own position (String.Replace changed every identical
+# copy), ending with one newline in the file's own style (#63).
+function Set-BlockText {
+    param ([string]$Config, $Match, [string]$NewBlock)
+    $nl  = if ($Config -match "`r`n") { "`r`n" } else { "`n" }
+    $out = $Config.Substring(0, $Match.Index) + $NewBlock + $Config.Substring($Match.Index + $Match.Length)
+    return $out.TrimEnd("`r", "`n") + $nl
 }
 
 
@@ -92,6 +110,7 @@ function Add-SSHKeyToHostConfig {
             $have = @(Get-IdentityFilesInBlock $block | ForEach-Object { & $norm $_ })
             if ($have -notcontains (& $norm $keyPath)) {
                 $lines = $block -split "`n"
+                if ($block -match "^[^`n]*`r`n") { $identityLine += "`r" }   # CRLF config: keep its endings (#63)
                 $insertIndex = ($lines |
                     Select-String '^\s*IdentityFile\b' |
                     Select-Object -Last 1).LineNumber
@@ -101,18 +120,18 @@ function Add-SSHKeyToHostConfig {
                     $lines = $lines[0..0] + $identityLine + $lines[1..($lines.Count - 1)]
                 }
                 $newBlock  = ($lines -join "`n")
-                # Literal replace: with -replace, "$..." in the block (e.g. IdentityFile $HOME/...) is a substitution.
-                $newConfig = $config.Replace($block, $newBlock)
-                Write-TextFile $sshConfig ($newConfig.TrimEnd("`r", "`n") + "`n")
+                # Spliced, not -replace: "$..." in the block (e.g. IdentityFile $HOME/...) is a substitution there.
+                Write-TextFile $sshConfig (Set-BlockText $config $match $newBlock)
                 Write-Out 'ok' "IdentityFile added to existing Host $RemoteHostName."
             } else {
                 Write-Out 'warn' "IdentityFile already exists under Host $RemoteHostName."
             }
             if ($AskForwardAgent -eq 'always') { Request-ForwardAgent -HostName $RemoteHostName -DefaultAnswer 'y' }
         } else {
-            $hostEntry = "Host $RemoteHostName`n    HostName $RemoteHostAddress`n    User $RemoteUser`n    IdentityFile $keyPath"
-            $existing  = (Get-Content $sshConfig -Raw -Encoding UTF8).TrimEnd()
-            Write-TextFile $sshConfig ($existing + "`n`n" + $hostEntry + "`n")
+            $existing  = [string](Get-Content $sshConfig -Raw -Encoding UTF8)
+            $nl        = if ($existing -match "`r`n") { "`r`n" } else { "`n" }   # CRLF config: keep its endings (#63)
+            $hostEntry = "Host $RemoteHostName$nl    HostName $RemoteHostAddress$nl    User $RemoteUser$nl    IdentityFile $keyPath"
+            Write-TextFile $sshConfig ($existing.TrimEnd() + $nl + $nl + $hostEntry + $nl)
             Write-Out 'ok'   "SSH config block created for $RemoteHostName."
             if ($AskForwardAgent -eq 'always') { Request-ForwardAgent -HostName $RemoteHostName -DefaultAnswer 'y' }
             elseif ($AskForwardAgent -eq 'new') { Request-ForwardAgent -HostName $RemoteHostName -DefaultAnswer 'n' }
