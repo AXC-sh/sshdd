@@ -98,3 +98,4 @@ Status: done (in Review, waiting for Ahmad)
 - Ahmad (Windows): Install didn't ask. PowerShell never asked; bash only for a new Host block.
 - Agreed: Install, G and Promote always ask, default Yes; other screens keep bash's rule (new block, default No).
 - tests/test_forward_agent.py (16; 13 fail on the old code); test_remote_ops D1 answers n (Ahmad's pick).
+- Review fixes 39f92be: CRLF configs, Match ends a block, PS splice, Esc skips only the question, risk wording. Not run on Windows.
