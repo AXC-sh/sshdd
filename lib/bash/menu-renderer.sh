@@ -130,12 +130,17 @@ show_main_menu() {
     done
     local flat_count=${#fr_type[@]}
 
-    local -a nav_label=() nav_choice=() nav_hotkey=()
+    # nav_top: the flat row an item's view starts at: its section's blank row and heading for a
+    # section's first item, else the item itself (#65).
+    local -a nav_label=() nav_choice=() nav_hotkey=() nav_top=()
+    local _top=0
     for (( i=0; i<flat_count; i++ )); do
         if [[ ${fr_type[$i]} == "item" ]]; then
             nav_label+=("${fr_label[$i]}")
             nav_choice+=("${fr_choice[$i]}")
             nav_hotkey+=("${fr_hotkey[$i]}")
+            nav_top+=("$_top")
+            _top=$(( i + 1 ))
         fi
     done
     local nav_count=${#nav_label[@]}
@@ -230,10 +235,8 @@ show_main_menu() {
             done
             if (( sel_flat >= 0 )); then
                 # Scrolling up shows the heading (and blank row) above a section's first item (#65).
-                local top=$sel_flat
-                while (( top > 0 )) && [[ ${fr_type[$((top - 1))]} != item ]]; do top=$((top - 1)); done
-                if (( top < view_off )); then
-                    view_off=$top
+                if (( nav_top[sel] < view_off )); then
+                    view_off=${nav_top[$sel]}
                 elif (( sel_flat >= view_off + content_rows )); then
                     view_off=$(( sel_flat - content_rows + 1 ))
                 fi
@@ -308,7 +311,8 @@ show_main_menu() {
 
         # ── Differential update ──────────────────────────────────────────────
         elif (( prev_sel != sel )); then
-            if [[ -n ${item_rows[$sel]+x} && -n ${item_rows[$prev_sel]+x} ]]; then
+            # Full redraw when the view must move, e.g. to show the heading above the new item (#65).
+            if [[ -n ${item_rows[$sel]+x} && -n ${item_rows[$prev_sel]+x} ]] && (( nav_top[sel] >= view_off )); then
                 local r=${item_rows[$prev_sel]}
                 local lbl; lbl=$(format_menu_label "${nav_label[$prev_sel]}" "${nav_hotkey[$prev_sel]}")
                 printf '\e[%d;1H\e[0m\e[97m    %s\e[0m\e[K' "$r" "$lbl"
@@ -317,6 +321,7 @@ show_main_menu() {
                 prev_sel=$sel
             else
                 need_full=1
+                continue    # redraw now; the poll below waits for the next key (#65)
             fi
         fi
 

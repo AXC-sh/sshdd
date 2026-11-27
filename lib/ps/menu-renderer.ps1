@@ -46,6 +46,12 @@ function Show-MainMenu {
         }
     }
     $flatCount = $flatRows.Count
+    # navTop: the flat row an item's view starts at: its section's blank row and heading for a section's
+    # first item, else the item itself (#65).
+    $navTop = @(); $top = 0
+    for ($fi = 0; $fi -lt $flatCount; $fi++) {
+        if ($flatRows[$fi].Type -eq "item") { $navTop += $top; $top = $fi + 1 }
+    }
 
     $sel        = 0
     $prevSel    = -1
@@ -88,10 +94,8 @@ function Show-MainMenu {
 
                 if ($selFlatIdx -ge 0) {
                     # Scrolling up shows the heading (and blank row) above a section's first item (#65).
-                    $top = $selFlatIdx
-                    while ($top -gt 0 -and $flatRows[$top - 1].Type -ne "item") { $top-- }
-                    if ($top -lt $viewOff) {
-                        $viewOff = $top
+                    if ($navTop[$sel] -lt $viewOff) {
+                        $viewOff = $navTop[$sel]
                     } elseif ($selFlatIdx -ge $viewOff + $contentRows) {
                         $viewOff = $selFlatIdx - $contentRows + 1
                     }
@@ -153,7 +157,8 @@ function Show-MainMenu {
 
             # ── Differential update ────────────────────────────────────────────────
             } elseif ($prevSel -ne $sel) {
-                if ($itemRows.ContainsKey($sel) -and $itemRows.ContainsKey($prevSel)) {
+                # Full redraw when the view must move, e.g. to show the heading above the new item (#65).
+                if ($itemRows.ContainsKey($sel) -and $itemRows.ContainsKey($prevSel) -and $navTop[$sel] -ge $viewOff) {
                     $r = $itemRows[$prevSel]
                     [Console]::Write("`e[${r};1H`e[0m`e[37m    $(Format-MenuLabel $navItems[$prevSel].Label $navItems[$prevSel].Hotkey)`e[0m`e[K")
                     $r = $itemRows[$sel]
