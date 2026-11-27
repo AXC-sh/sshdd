@@ -116,5 +116,7 @@ def test_generate_local_asks_for_a_new_name(home):
         t.press("ENTER")
         t.wait_for("Passphrase")
         t.press("ENTER")
-        t.wait_for("generated")
+        t.wait_for("Press any key")
+        # Joined: a long temp path (worker gw11) wrapped "generate|d." onto two lines (#65).
+        assert "generated" in t.text().replace("\n", ""), t.text()
         assert (home / ".ssh" / "fresh").exists() and (home / ".ssh" / "fresh.pub").exists()

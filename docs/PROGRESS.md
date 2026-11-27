@@ -2,6 +2,8 @@
 
 ## Remaining work
 
+- #65 (in Review): main menu shows a section's heading when scrolling up to its first item; PowerShell
+  also redraws at once when the selection leaves the screen. PowerShell not run on Windows.
 - #63 (in Review): Install, G and Promote ask about ForwardAgent every time (default Yes), bash and PowerShell.
   PowerShell tested with pwsh on Linux and a stubbed prompt; not run on Windows.
   Review fixes: CRLF configs edited in place and kept CRLF; a block ends at Match; PowerShell splices the block.

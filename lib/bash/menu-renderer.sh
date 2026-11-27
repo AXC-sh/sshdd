@@ -229,8 +229,11 @@ show_main_menu() {
                 fi
             done
             if (( sel_flat >= 0 )); then
-                if (( sel_flat < view_off )); then
-                    view_off=$sel_flat
+                # Scrolling up shows the heading (and blank row) above a section's first item (#65).
+                local top=$sel_flat
+                while (( top > 0 )) && [[ ${fr_type[$((top - 1))]} != item ]]; do top=$((top - 1)); done
+                if (( top < view_off )); then
+                    view_off=$top
                 elif (( sel_flat >= view_off + content_rows )); then
                     view_off=$(( sel_flat - content_rows + 1 ))
                 fi

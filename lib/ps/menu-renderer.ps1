@@ -87,8 +87,11 @@ function Show-MainMenu {
                 }
 
                 if ($selFlatIdx -ge 0) {
-                    if ($selFlatIdx -lt $viewOff) {
-                        $viewOff = $selFlatIdx
+                    # Scrolling up shows the heading (and blank row) above a section's first item (#65).
+                    $top = $selFlatIdx
+                    while ($top -gt 0 -and $flatRows[$top - 1].Type -ne "item") { $top-- }
+                    if ($top -lt $viewOff) {
+                        $viewOff = $top
                     } elseif ($selFlatIdx -ge $viewOff + $contentRows) {
                         $viewOff = $selFlatIdx - $contentRows + 1
                     }
@@ -158,6 +161,7 @@ function Show-MainMenu {
                     $prevSel = $sel
                 } else {
                     $needFull = $true
+                    continue    # redraw now; waiting for the next key left the old screen up (#65)
                 }
             }
 
