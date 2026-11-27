@@ -10,6 +10,7 @@ Two parallel implementations exist:
 - `sshdd.sh` — macOS (bash 3.2), entry point (~47 lines); logic lives in `lib/bash/`
 - `sshdd.ps1` — Windows (PowerShell 5+), entry point (~47 lines); logic lives in `lib/ps/`
 - `setup/alias.sh`, `setup/alias.ps1` — the README's one-line alias installers (asks for values not passed; tests: `tests/test_setup_alias.py`)
+- `scripts/demo/record.sh` — re-records the README clip `docs/sshdd.gif` (main-menu tour, made-up hosts; VHS, ttyd, ffmpeg, chromium in `~/.local/opt/vhs/bin`)
 
 Full spec: `docs/PRD.md`.
 

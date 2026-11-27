@@ -99,3 +99,11 @@ Status: done (in Review, waiting for Ahmad)
 - Agreed: Install, G and Promote always ask, default Yes; other screens keep bash's rule (new block, default No).
 - tests/test_forward_agent.py (16; 13 fail on the old code); test_remote_ops D1 answers n (Ahmad's pick).
 - Review fixes 39f92be: CRLF configs, Match ends a block, PS splice, Esc skips only the question, risk wording. Not run on Windows.
+
+## 2026-11-27 — TODO #64 README clip, #65 menu heading after scrolling up
+
+Status: done (in Review, waiting for Ahmad)
+- #64: docs/sshdd.gif (main-menu tour, made-up hosts web-01/nas/10.0.0.x) under the README tagline;
+  re-record with `bash scripts/demo/record.sh`. Tools in ~/.local/opt/vhs (VHS 0.12.1, ttyd 1.7.7, static ffmpeg, Playwright chromium link).
+- #65 (found by the clip): scrolling back up hid the section heading; bash and PS also waited for the next key before a
+  pending full redraw. faa79b1 + b5e21c4. test_esc_cancels 'generated' check no longer breaks on line wrap.

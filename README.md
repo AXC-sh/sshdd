@@ -2,6 +2,8 @@
 
 Interactive TUI for SSH keys: generate, deploy, test, rotate, and keep `~/.ssh/config` in sync.
 
+![SSHDD main menu](docs/sshdd.gif)
+
 ---
 
 ## Linux (Bash)
